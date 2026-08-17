@@ -33,6 +33,7 @@
 {% for p in model.properties %}{% if p.name in example['values'] %}{% set _ = cols.append(p) %}{% endif %}{% endfor %}
 {% for p in model.properties %}{% if p.name not in example['values'] and p.required and p.name != idp and 'default' not in p and 'readOnly' not in p %}{% set _ = cols.append(p) %}{% endif %}{% endfor %}
 {% if cols | length > 0 %}
+
 -- named example: {{ example.name }}
 INSERT INTO "{{ model.name | lower }}" ({% for p in cols %}{% if not loop.first %}, {% endif %}"{{ p.name }}"{% endfor %})
 VALUES ({% for p in cols %}{% if not loop.first %}, {% endif %}{% if p.name in example['values'] %}{{ sql_value(p, example['values'][p.name]) }}{% else %}{{ filler(p, loop.index) }}{% endif %}{% endfor %})

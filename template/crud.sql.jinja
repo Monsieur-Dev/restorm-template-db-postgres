@@ -37,6 +37,7 @@
 {% set writable = [] %}
 {% for owner_name in chain %}{% for p in models_by_name[owner_name].properties %}{% if p.name != pk and 'references' not in p %}{% set _ = writable.append(p) %}{% endif %}{% endfor %}{% endfor %}
 
+
 -- ── {{ model.name }} ──
 {% if writable | length > 0 %}
 -- CREATE
