@@ -1,0 +1,50 @@
+name: generate-and-play
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Copier (the REAL engine — the in-app sandbox runs the same template)
+        run: pip install copier
+
+      - name: Generate from the reference design
+        run: copier copy --trust --defaults --data-file reference/answers.yml . generated
+
+      - name: DDL goldens — the generated scripts match the committed reference
+        run: |
+          diff -u reference/golden/schema.sql generated/schema.sql
+          diff -u reference/golden/seed.sql generated/seed.sql
+          diff -u reference/golden/crud.sql generated/crud.sql
+
+      - name: Play EVERYTHING twice (idempotence is the contract)
+        env:
+          PGPASSWORD: ci
+        run: |
+          for f in schema schema seed seed crud crud; do
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "generated/$f.sql"
+          done
+          COUNT=$(psql -h localhost -U postgres -tAc 'SELECT count(*) FROM "user"')
+          test "$COUNT" -ge 1
+          # The intentions landed: searchable index + unique + CHECK + FK.
+          psql -h localhost -U postgres -tAc "SELECT 1 FROM pg_indexes WHERE indexname = 'user_email_idx'" | grep -q 1
+          psql -h localhost -U postgres -tAc "SELECT 1 FROM pg_constraint WHERE conname = 'user_password_check'" | grep -q 1
+          psql -h localhost -U postgres -tAc "SELECT 1 FROM pg_constraint WHERE conname = 'order_customer_fkey'" | grep -q 1
