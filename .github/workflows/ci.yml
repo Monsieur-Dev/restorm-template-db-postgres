@@ -30,10 +30,12 @@ jobs:
         run: copier copy --trust --defaults --data-file reference/answers.yml . generated
 
       - name: DDL goldens — the generated scripts match the committed reference
+        # Blank-line-insensitive: Copier and Restorm's sandboxed subset
+        # engine differ only in blank-line placement, never in content.
         run: |
-          diff -u reference/golden/schema.sql generated/schema.sql
-          diff -u reference/golden/seed.sql generated/seed.sql
-          diff -u reference/golden/crud.sql generated/crud.sql
+          for f in schema seed crud; do
+            diff -u <(grep -v '^[[:space:]]*$' "reference/golden/$f.sql") <(grep -v '^[[:space:]]*$' "generated/$f.sql")
+          done
 
       - name: Play EVERYTHING twice (idempotence is the contract)
         env:
