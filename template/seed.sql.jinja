@@ -24,14 +24,15 @@
   {%- endif -%}
 {%- endmacro -%}
 {% for model in ctx.models %}
+{% set props = model.allProperties if model.allProperties is defined else model.properties %}
 {% set idp = model.identifier.property if 'identifier' in model else 'id' %}
 {% for example in model.examples %}
 {% set cols = [] %}
 {# example-defined values first, then REQUIRED props the example does
    not define and the schema cannot default (identifier + defaulted +
    enum-with-default columns are left to the database) #}
-{% for p in model.properties %}{% if p.name in example['values'] %}{% set _ = cols.append(p) %}{% endif %}{% endfor %}
-{% for p in model.properties %}{% if p.name not in example['values'] and p.required and p.name != idp and 'default' not in p and 'readOnly' not in p %}{% set _ = cols.append(p) %}{% endif %}{% endfor %}
+{% for p in props %}{% if p.name in example['values'] %}{% set _ = cols.append(p) %}{% endif %}{% endfor %}
+{% for p in props %}{% if p.name not in example['values'] and p.required and p.name != idp and 'default' not in p and 'readOnly' not in p %}{% set _ = cols.append(p) %}{% endif %}{% endfor %}
 {% if cols | length > 0 %}
 
 -- named example: {{ example.name }}
